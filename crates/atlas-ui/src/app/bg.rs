@@ -45,6 +45,7 @@ impl App {
             if ts.last_nav_op_id != op_id {
                 return;
             }
+            // Collect entries from the root watched path.
             for entry in ts.entries.iter() {
                 if entry.kind() == atlas_model::file_entry::FileKind::Dir && !entry.is_symlink() {
                     let path = entry.path();
@@ -54,7 +55,33 @@ impl App {
                             immediate_hits.push((path.clone(), bytes));
                         }
                     }
-                    dirs.push(path);
+                    dirs.push(path.clone());
+                }
+            }
+            // Also include entries from any Miller column showing a different
+            // directory, so that size requests for deep columns pick up their
+            // local listing instead of only the root entries.
+            if let Some(col_index) = ts
+                .columns
+                .iter()
+                .position(|c| c.watched_path.is_some() && c.watched_path != ts.entries.first().map(|e| e.path()))
+            {
+                let col = &ts.columns[col_index];
+                if let Some(col_dir) = col.watched_path.as_ref() {
+                    // Avoid duplicate if the column watches the same root.
+                    if !dirs.contains(&col_dir) {
+                        // Scan the column's entries to find directories.
+                        for entry in &col.entries {
+                            if entry.kind() == atlas_model::file_entry::FileKind::Dir
+                                && !entry.is_symlink()
+                            {
+                                let p = entry.path();
+                                if !dirs.contains(&p) {
+                                    dirs.push(p.clone());
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -468,35 +468,31 @@ impl App {
     pub(crate) fn paste_symlinks_to(&mut self, dest: PathBuf) {
         #[cfg(windows)]
         {
+            // Primary: attempt to read files from the system OLE clipboard.
             if let Some(files) = crate::dnd::windows::ole_clipboard::get_clipboard_files() {
                 self.create_symlinks(dest, files.paths);
-            } else if let Some(paths) = self
-                .state
-                .ops
-                .clipboard
-                .as_ref()
-                .filter(|c| c.remote_id.is_none())
-                .map(|c| c.paths.clone())
-            {
-                self.create_symlinks(dest, paths);
+                // If OLE read succeeded, clear any stale internal fallback state
+ // so a copy replaced by another app is not reused.
+                self.state.ops.clipboard = None;
+            } else {
+                // OLE returned nothing; fall back to the internal clipboard
+ // only when it is still valid (has not been replaced by another app).
+                if let Some(internal) = &self.state.ops.clipboard {
+                    // Only fall back if the internal clipboard's content is
+                    // still on the system clipboard (has not been replaced).
+                    if self.state.ops.clipboard.as_ref().unwrap().on_system_clipboard {
+                        self.create_symlinks(dest, internal.paths.clone());
+                        // After using the fallback, clear it so it is not reused.
+                        self.state.ops.clipboard = None;
+                    }
+                }
             }
         }
-        #[cfg(target_os = "linux")]
-        if self.clipboard_through_gpui() {
-            self.queue_os_clipboard(OsClipboardOp::PasteSymlinks(dest));
-        } else {
-            self.paste_symlinks_read(dest, None);
-        }
-        #[cfg(not(any(windows, target_os = "linux")))]
-        if let Some(paths) = self
-            .state
-            .ops
-            .clipboard
-            .as_ref()
-            .filter(|c| c.remote_id.is_none())
-            .map(|c| c.paths.clone())
+        #[cfg(not(windows))]
         {
-            self.create_symlinks(dest, paths);
+            // Non-Windows path: use the unified clipboard logic from
+ // `paste_symlinks_read` / `clipboard_paste_source`.
+            self.paste_symlinks_read(dest, None);
         }
     }
 
