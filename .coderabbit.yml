@@ -1,23 +1,15 @@
 # CodeRabbit configuration for Atlas File Manager
 # Reviews every pull request opened on this repository.
 
-default-review-conversation: off
-
-# Review all PRs regardless of source or target branch
-review:
-  conversation: off
-
-# Rust-specific review settings
-languages:
-  Rust:
-    enable-security-scan: true
-    enable-static-analysis: true
-
-# Paths that should not trigger or appear in reviews
-ignore:
-  - "target/**"
-  - "Cargo.lock"
-  - "*.rs.bk"
-
-pr-description:
-  enable: true
+reviews:
+  high_level_summary: true
+  auto_review:
+    drafts: true
+    base_branches:
+      - ".*"
+  path_filters:
+    - "!target/**"
+    - "!*.rs.bk"
+  tools:
+    clippy:
+      enabled: true
